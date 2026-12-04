@@ -5,7 +5,7 @@
 // Pure step function: stepWorld(world, input, dt) advances one fixed step.
 // Nothing here touches the DOM, the canvas or the network.
 
-import { TUNE, RESOURCES, STAR, PORT, PLANET_DEFS, ANOMALY_DEFS, BELT, WORLD_W, WORLD_H } from './config.js';
+import { TUNE, RESOURCES, STAR, PORT, PLANET_DEFS, ANOMALY_DEFS, CACHE_DEFS, BELT, WORLD_W, WORLD_H } from './config.js';
 import { mulberry32, pickWeighted, range } from './random.js';
 
 export function formatClock(seconds) {
@@ -43,6 +43,30 @@ export function saveBestScore(score) {
   }
 }
 
+export function loadTutorialSeen() {
+  try {
+    return window.localStorage.getItem('farlight-tutorial-seen') === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTutorialSeen() {
+  try {
+    window.localStorage.setItem('farlight-tutorial-seen', '1');
+  } catch {
+    // Private mode or a host that blocks storage: the tutorial just shows again.
+  }
+}
+
+// Skip the first-run guide: marks it done and remembers it, so returning
+// pilots never see it again.
+export function skipTutorial(world) {
+  if (!world.tutorial) return;
+  world.tutorial.done = true;
+  saveTutorialSeen();
+}
+
 export function createWorld(seed) {
   const rng = mulberry32(seed);
   const planets = PLANET_DEFS.map((def) => ({
@@ -63,6 +87,9 @@ export function createWorld(seed) {
     ...planets.map((p) => ({ x: p.x, y: p.y, r: p.radius + 130 })),
     { x: ANOMALY_DEFS.hollow.x, y: ANOMALY_DEFS.hollow.y, r: 200 },
     { x: ANOMALY_DEFS.shard.x, y: ANOMALY_DEFS.shard.y, r: 200 },
+    { x: ANOMALY_DEFS.wreck.x, y: ANOMALY_DEFS.wreck.y, r: 200 },
+    { x: ANOMALY_DEFS.signal.x, y: ANOMALY_DEFS.signal.y, r: 200 },
+    ...CACHE_DEFS.map((c) => ({ x: c.x, y: c.y, r: 130 })),
   ];
   const asteroids = [];
   let guard = 0;
@@ -118,7 +145,13 @@ export function createWorld(seed) {
         ...ANOMALY_DEFS.comet, done: false,
         x: STAR.x + ANOMALY_DEFS.comet.orbitA, y: STAR.y, angle: 0,
       },
+      wreck: { ...ANOMALY_DEFS.wreck, done: false },
+      signal: { ...ANOMALY_DEFS.signal, done: false },
     },
+    // Supply caches in the outer Reach. Hidden on the minimap until the
+    // Signal is decoded; on screen they always show as small crates.
+    caches: CACHE_DEFS.map((c) => ({ ...c, res: [...c.res], done: false })),
+    cachesRevealed: false,
     scan: null, // { planetId, t }
     scanRings: [],
     mining: null, // { planetId, t }
@@ -139,6 +172,10 @@ export function createWorld(seed) {
     discoveries: [],
     best: loadBestScore(),
     hint: '',
+    // First-run guide: step 0 thrust, 1 scan, 2 mine, 3 fill the hold.
+    // Done from the start for returning pilots (remembered in localStorage)
+    // and for staged screenshots, which must stay clean.
+    tutorial: { step: 0, done: loadTutorialSeen() },
   };
   validateWorld(world);
   return world;
@@ -213,6 +250,19 @@ export function validateWorld(world) {
     failures.push(`clock too short for the route: tour ~${Math.round(routeTime)}s + scans ${Math.round(scanTime)}s + mining ~${Math.round(mineTime)}s = ~${Math.round(needed)}s, clock is ${world.clock}s`);
   }
 
+  // 5. The outer-Reach content is inside the world: the wreck, the Signal
+  // and every supply cache, radius included.
+  const outerSites = [
+    { name: 'the Wreck of the Meridian', x: ANOMALY_DEFS.wreck.x, y: ANOMALY_DEFS.wreck.y, r: ANOMALY_DEFS.wreck.radius },
+    { name: 'the Signal', x: ANOMALY_DEFS.signal.x, y: ANOMALY_DEFS.signal.y, r: ANOMALY_DEFS.signal.radius },
+    ...CACHE_DEFS.map((c) => ({ name: `supply cache ${c.id}`, x: c.x, y: c.y, r: c.radius })),
+  ];
+  for (const s of outerSites) {
+    if (s.x - s.r < 0 || s.x + s.r > WORLD_W || s.y - s.r < 0 || s.y + s.r > WORLD_H) {
+      failures.push(`${s.name} outside world bounds (${s.x}, ${s.y}, r ${s.r})`);
+    }
+  }
+
   for (const f of failures) console.warn(`[FARLIGHT validateWorld] ${f}`);
   return failures;
 }
@@ -224,6 +274,32 @@ export function addLog(world, text) {
 
 export function showBanner(world, title, sub, dur = 4) {
   world.banner = { title, sub: sub || '', t: 0, dur };
+}
+
+// The first-run guide advances only when the pilot actually does each
+// step — thrust, then scan, then mine, then fill the hold. A pilot who
+// already knows the loop clears it in seconds; a new one is never left
+// guessing what to do next.
+export function updateTutorial(world) {
+  const t = world.tutorial;
+  if (!t || t.done) return;
+  const ship = world.ship;
+  if (t.step === 0) {
+    const startX = PORT.x + 70;
+    const startY = PORT.y + 30;
+    const moved = Math.hypot(ship.x - startX, ship.y - startY) > 220
+      || Math.hypot(ship.vx, ship.vy) > 90;
+    if (moved) t.step = 1;
+  } else if (t.step === 1) {
+    if (world.planets.some((p) => p.scanned)) t.step = 2;
+  } else if (t.step === 2) {
+    if (world.cargo.units >= 1) t.step = 3;
+  } else if (t.step === 3) {
+    if (world.cargo.units >= TUNE.holdMax) {
+      t.done = true;
+      saveTutorialSeen();
+    }
+  }
 }
 
 export function nearestPlanet(world, x, y) {
@@ -594,6 +670,62 @@ export function stepWorld(world, input, dt) {
     showBanner(world, 'COMET CACHE', 'Halvek’s tail hid six units of ore', 4);
     world.sfx.push('chime');
   }
+
+  // --- The Wreck of the Meridian: fuel-heavy salvage for the long outer leg ---
+  const wreck = world.anomalies.wreck;
+  if (!wreck.done && Math.hypot(ship.x - wreck.x, ship.y - wreck.y) < 130) {
+    wreck.done = true;
+    wreck.doneAt = world.time;
+    ship.hull = Math.min(TUNE.hullMax, ship.hull + 15);
+    ship.fuel = Math.min(TUNE.fuelMax, ship.fuel + 30);
+    world.discoveries.push({ kind: 'anomaly', name: 'the Wreck of the Meridian' });
+    addLog(world, 'Salvaged the Wreck of the Meridian — +15 hull, +30 fuel');
+    showBanner(world, 'DISCOVERY: THE WRECK', 'Derelict station stripped — tanks topped for the outer leg', 4);
+    world.minimapFlash = 3;
+    world.sfx.push('chime');
+  }
+
+  // --- The Signal: decoding it lights every cache beacon on the minimap ---
+  const signal = world.anomalies.signal;
+  if (!signal.done && Math.hypot(ship.x - signal.x, ship.y - signal.y) < 130) {
+    signal.done = true;
+    signal.doneAt = world.time;
+    world.cachesRevealed = true;
+    world.discoveries.push({ kind: 'anomaly', name: 'the Signal' });
+    addLog(world, 'The Signal decoded — cache beacons lit on the minimap');
+    showBanner(world, 'DISCOVERY: THE SIGNAL', 'A repeating call — the caches are marked. Go collect.', 4);
+    world.minimapFlash = 3;
+    world.sfx.push('chime');
+  }
+
+  // --- Supply caches: +3 cargo units each, free for the taking ---
+  for (const cache of world.caches) {
+    if (cache.done) continue;
+    if (Math.hypot(ship.x - cache.x, ship.y - cache.y) < 70) {
+      cache.done = true;
+      cache.doneAt = world.time;
+      let gained = 0;
+      for (const res of cache.res) {
+        if (world.cargo.units < TUNE.holdMax) {
+          world.cargo[res] += 1;
+          world.cargo.units += 1;
+          gained += 1;
+        }
+      }
+      world.discoveries.push({ kind: 'cache', name: 'Supply cache' });
+      addLog(world, `Supply cache opened — +${gained} cargo units`);
+      spawnParticles(world, cache.x, cache.y, 10, '#ffd166', 90, 0.6, 3);
+      world.sfx.push('blip');
+      if (world.cargo.units >= TUNE.holdMax) {
+        addLog(world, `Hold full — ${TUNE.holdMax} units. Return to Port Sable!`);
+        showBanner(world, 'HOLD FULL', 'Fly home to Port Sable and dock', 4);
+        world.sfx.push('chime');
+      }
+    }
+  }
+
+  // --- First-run guide: each step clears when the pilot actually does it ---
+  updateTutorial(world);
 
   // --- Fuel: the one-time reserve, then the adrift countdown ---
   if (ship.fuel <= 0) {

@@ -32,8 +32,11 @@ export const TUNE = {
   starRadius: 92,
   starGravity: 3200000, // pull = G / dist^2, capped near the star
   starTouchDamage: 20,
-  // Mission clock
-  clockStart: 360, // 6:00 mission window
+  // Mission clock — 4:00. The optimal route takes ~85 s, so a 6:00 window
+  // left the clock as decoration; 4:00 pressures route choices (detours to
+  // the wreck, the Signal and the caches now cost real time) while a clean
+  // run still finishes with room to spare. Playtested, not just cut.
+  clockStart: 240, // 4:00 mission window
   // Scan and mining
   scanRange: 250, // scan from within planet radius + this
   scanTime: 1.5, // seconds a scan takes
@@ -128,7 +131,26 @@ export const ANOMALY_DEFS = {
     blurb: 'Moving cache — +6 cargo units on the fly',
     orbitA: 1500, orbitB: 920, period: 95,
   },
+  wreck: {
+    id: 'wreck', name: 'the Wreck of the Meridian', kind: 'derelict',
+    x: 2700, y: 380, radius: 34,
+    blurb: 'Derelict station — salvage: +15 hull, +30 fuel',
+  },
+  signal: {
+    id: 'signal', name: 'the Signal', kind: 'signal',
+    x: 3400, y: 2100, radius: 30,
+    blurb: 'Repeating signal — decodes the cache beacons',
+  },
 };
+
+// Supply caches: small floating crates in the outer Reach, each worth
+// +3 cargo units on the fly. They are hidden on the minimap until the
+// Signal is decoded — finding the Signal changes what the map shows.
+export const CACHE_DEFS = [
+  { id: 'cache-a', name: 'Supply cache', x: 2400, y: 1950, res: ['ferrum', 'ferrum', 'he3'], radius: 26 },
+  { id: 'cache-b', name: 'Supply cache', x: 3050, y: 1100, res: ['ferrum', 'he3', 'he3'], radius: 26 },
+  { id: 'cache-c', name: 'Supply cache', x: 3400, y: 900, res: ['he3', 'xeno', 'xeno'], radius: 26 },
+];
 
 // The asteroid belt sits between the inner planets and the outer ones.
 export const BELT = { inner: 1050, outer: 1400, count: 46 };

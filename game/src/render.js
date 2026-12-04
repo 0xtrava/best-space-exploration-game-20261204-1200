@@ -8,6 +8,7 @@
 
 import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, TUNE, RESOURCES, STAR, PORT, PALETTE } from './config.js';
 import { formatClock, formatMissionTime, cargoCredits, nearestPlanet } from './world.js';
+import { drawTutorial } from './tutorial.js';
 
 const SANS = 'system-ui, "Segoe UI", Roboto, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -369,6 +370,95 @@ export function drawWorld(ctx, world, camera, nowMs) {
     }
     ctx.globalAlpha = 1;
   }
+  // The Wreck of the Meridian: a broken ring station, lit by a work light.
+  const wreck = world.anomalies.wreck;
+  const wreckAlpha = anomalyAlpha(wreck);
+  if (wreckAlpha > 0) {
+    ctx.globalAlpha = wreckAlpha;
+    const w = toScreen(wreck.x, wreck.y);
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.rotate(0.35);
+    ctx.strokeStyle = '#9fb4d8';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#54627a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, Math.PI * 0.7, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = '#ffb347';
+    ctx.fillRect(14, -4, 8, 8);
+    ctx.restore();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold 14px ${SANS}`;
+    ctx.textAlign = 'center';
+    if (labelOnScreen(w, 80)) {
+      ctx.fillText('THE WRECK', clampLabelX(w.x, 60), w.y - 40);
+      ctx.fillStyle = PALETTE.hudDim;
+      ctx.font = `13px ${SANS}`;
+      ctx.fillText('derelict station — salvage', clampLabelX(w.x, 90), w.y + 40);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // The Signal: a pulsing violet beacon.
+  const signal = world.anomalies.signal;
+  const signalAlpha = anomalyAlpha(signal);
+  if (signalAlpha > 0) {
+    ctx.globalAlpha = signalAlpha;
+    const s = toScreen(signal.x, signal.y);
+    const pulse = 0.6 + 0.4 * Math.sin(nowMs / 240);
+    ctx.strokeStyle = `rgba(201, 140, 255, ${0.8 * pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 14 + 6 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(201, 140, 255, ${0.9 * pulse})`;
+    ctx.shadowColor = '#c98cff';
+    ctx.shadowBlur = 18 * pulse;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold 14px ${SANS}`;
+    ctx.textAlign = 'center';
+    if (labelOnScreen(s, 80)) {
+      ctx.fillText('THE SIGNAL', clampLabelX(s.x, 60), s.y - 32);
+      ctx.fillStyle = PALETTE.hudDim;
+      ctx.font = `13px ${SANS}`;
+      ctx.fillText('repeating signal', clampLabelX(s.x, 60), s.y + 32);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Supply caches: small amber crates with a soft glow, gone once opened.
+  for (const cache of world.caches) {
+    if (cache.done) continue;
+    const c = toScreen(cache.x, cache.y);
+    if (c.x < -40 || c.x > VIEW_W + 40 || c.y < -40 || c.y > VIEW_H + 40) continue;
+    const glow = 0.6 + 0.4 * Math.sin(nowMs / 350 + cache.x);
+    ctx.fillStyle = `rgba(255, 209, 102, ${0.25 * glow})`;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#c98a2e';
+    ctx.fillRect(-9, -9, 18, 18);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-9, -9, 18, 18);
+    ctx.restore();
+    if (labelOnScreen(c, 80)) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold 13px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('SUPPLY CACHE', clampLabelX(c.x, 60), c.y - 28);
+    }
+  }
   const comet = world.anomalies.comet;
   if (!comet.done) {
     const c = toScreen(comet.x, comet.y);
@@ -592,6 +682,16 @@ function drawMinimap(ctx, world) {
   };
   if (!world.anomalies.hollow.done) diamond(px(world.anomalies.hollow.x), py(world.anomalies.hollow.y), '#9fb4d8', 4);
   if (!world.anomalies.shard.done) diamond(px(world.anomalies.shard.x), py(world.anomalies.shard.y), '#ffd166', 4);
+  if (!world.anomalies.wreck.done) diamond(px(world.anomalies.wreck.x), py(world.anomalies.wreck.y), '#c9d6ea', 4);
+  if (!world.anomalies.signal.done) diamond(px(world.anomalies.signal.x), py(world.anomalies.signal.y), '#c98cff', 4);
+  // Caches stay off the minimap until the Signal decodes their beacons.
+  if (world.cachesRevealed) {
+    for (const cache of world.caches) {
+      if (cache.done) continue;
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(px(cache.x) - 2, py(cache.y) - 2, 4, 4);
+    }
+  }
   if (world.minimapFlash > 0) {
     ctx.strokeStyle = `rgba(255, 209, 102, ${world.minimapFlash / 3})`;
     ctx.lineWidth = 2;
@@ -768,6 +868,9 @@ export function drawHUD(ctx, world) {
     ctx.font = `13px ${SANS}`;
     ctx.fillText(`Hazard: ${target.hazard}`, pxPos + 12, pyPos + 112);
   }
+
+  // First-run guide card, bottom-centre.
+  drawTutorial(ctx, world);
 }
 
 function overlayPanel(ctx, title, titleColour, lines, footer) {
@@ -815,8 +918,9 @@ export function drawTitle(ctx, world) {
   ctx.fillText('ISV Kestrel · the Sable Reach · one battered prospector skiff', VIEW_W / 2, 244);
   const lines = [
     'Map the Reach. Scan five planets, mine three ores, fill the 60-unit hold.',
-    'Dock at Port Sable before the carrier jumps — the clock reads 6:00 and it is running.',
+    'Dock at Port Sable before the carrier jumps — the clock reads 4:00 and it is running.',
     'Fuel burns when you thrust. The belt bites. Sable itself burns closer in.',
+    'Out past the belt: a wreck to salvage, a signal to decode, caches to open.',
   ];
   ctx.fillStyle = PALETTE.hudText;
   lines.forEach((line, i) => ctx.fillText(line, VIEW_W / 2, 292 + i * 28));
@@ -826,6 +930,7 @@ export function drawTitle(ctx, world) {
     'WASD / ARROWS thrust · SPACE retro-brake · E scan · H refine He-3 → fuel',
     'Click a planet to plot a route · hold near a scanned planet to mine',
     'P pause · M mute · R restart',
+    'First flight? A short guide walks you through it — ENTER skips it',
   ];
   controls.forEach((line, i) => ctx.fillText(line, VIEW_W / 2, 408 + i * 24));
   // Always on: the cover screenshot must never catch the prompt blinked off.

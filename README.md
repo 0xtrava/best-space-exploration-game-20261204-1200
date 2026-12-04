@@ -6,7 +6,7 @@
 
 A complete 2D canvas space exploration game, built for the [make.fun bounty](https://make.fun/bounty/best-space-exploration-game-20261204-1200) — "Make the best space exploration game".
 
-You are the lone prospector of the **ISV Kestrel**, mapping the uncharted **Sable Reach**. Scan five planets, mine three ores — Ferrum, Helium-3, Xenocrystals — fill the 60-unit hold, and dock at **Port Sable** before the carrier jumps at 6:00. Fuel burns when you thrust, the asteroid belt bites, and Sable itself burns closer in. The derelict **Hollow**, the alien **Shard** and the comet **Halvek** each change the route you should take next.
+You are the lone prospector of the **ISV Kestrel**, mapping the uncharted **Sable Reach**. Scan five planets, mine three ores — Ferrum, Helium-3, Xenocrystals — fill the 60-unit hold, and dock at **Port Sable** before the carrier jumps at 4:00. Fuel burns when you thrust, the asteroid belt bites, and Sable itself burns closer in. The derelict **Hollow**, the alien **Shard** and the comet **Halvek** each change the route you should take next — and out past the belt, the wreck of the **Meridian**, a repeating **Signal** and drifting supply caches reward going further. First flight? A short on-screen guide walks you through thrust, scan and mine (ENTER skips it).
 
 ## How to play
 
@@ -31,7 +31,7 @@ Win by docking at Port Sable with a full 60-unit hold before the clock hits 0:00
 
 ## What is in the repo
 
-- `game/` — the playable game, static files only: `index.html` plus `src/` (`config`, `random`, `world`, `input`, `audio`, `render`, `shots`, `main`). All art is drawn in code; all sound is synthesised with WebAudio.
+- `game/` — the playable game, static files only: `index.html` plus `src/` (`config`, `random`, `world`, `input`, `audio`, `render`, `shots`, `tutorial`, `main`). All art is drawn in code; all sound is synthesised with WebAudio.
 - `screenshots/` — four real renders of the game's own code (title, scan, discovery, win debrief).
 - `main.ts` — the hand-in program: copies `game/` and `screenshots/` to `/output` and writes `dossier.json`.
 - `vendor/makefun-game.ts` — the kit's dossier library, unchanged.

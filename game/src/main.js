@@ -4,10 +4,11 @@
 // screenshots run the same world. Nothing here loads over the network.
 
 import { VIEW_W, VIEW_H, PORT } from './config.js';
-import { createWorld, stepWorld, addLog, nearestPlanet, validateWorld } from './world.js';
+import { createWorld, stepWorld, addLog, nearestPlanet, validateWorld, skipTutorial } from './world.js';
 import { createInput, attachInput, takePressed, drainPressed, readSimInput } from './input.js';
 import { createAudio, unlockAudio, setMuted, updateHum, playSound } from './audio.js';
 import { createCamera, updateCamera, drawWorld, drawHUD, drawTitle, drawPaused, drawEnd, screenToWorld } from './render.js';
+import { tutorialCardHit } from './tutorial.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -39,6 +40,12 @@ function handleClick() {
   if (!input.mouse.clicked) return;
   const w = screenToWorld(camera, input.mouse.clickedX, input.mouse.clickedY);
   input.mouse.clicked = false;
+  // A click on the guide card dismisses it — the card is not a planet.
+  if (world.tutorial && !world.tutorial.done
+    && tutorialCardHit(input.mouse.clickedX, input.mouse.clickedY)) {
+    skipTutorial(world);
+    return;
+  }
   if (world.screen === 'title') {
     launchRun();
     return;
@@ -103,6 +110,10 @@ function frame(now) {
     drawWorld(ctx, world, camera, now);
     drawEnd(ctx, world);
   } else {
+    // ENTER skips the first-run guide (on the title screen it launches).
+    if (takePressed(input, 'launch') && world.tutorial && !world.tutorial.done) {
+      skipTutorial(world);
+    }
     if (takePressed(input, 'pause')) {
       world.screen = 'paused';
     } else {

@@ -81,7 +81,12 @@ function runTask(world, task) {
     case 'mine': {
       const planet = planetById(world, task.planet);
       const startUnits = task.startUnits;
-      if (world.cargo.units - startUnits >= task.units) return { done: true, input: { tx: 0, ty: 0, brake: false, scan: false, refine: false } };
+      // Done when the requested units are mined OR the hold is full: the
+      // ship can pick up an incidental unit while leaving a planet (mining
+      // runs whenever it is in range, whatever the task), so counting on an
+      // exact cargo total can ask for more than the hold can take.
+      if (world.cargo.units >= TUNE.holdMax
+        || world.cargo.units - startUnits >= task.units) return { done: true, input: { tx: 0, ty: 0, brake: false, scan: false, refine: false } };
       const input = { ...holdNear(world, planet, 40), brake: false, scan: false, refine: false };
       return { done: false, input };
     }
@@ -91,6 +96,13 @@ function runTask(world, task) {
       if (a.done) return { done: true, input: { tx: 0, ty: 0, brake: false, scan: false, refine: false } };
       const input = flyToward(world, a.x, a.y);
       return { done: d < 100, input };
+    }
+    case 'cache': {
+      const cache = world.caches.find((c) => c.id === task.cache);
+      if (!cache || cache.done) return { done: true, input: { tx: 0, ty: 0, brake: false, scan: false, refine: false } };
+      const input = flyToward(world, cache.x, cache.y);
+      const d = Math.hypot(cache.x - ship.x, cache.y - ship.y);
+      return { done: d < 60, input };
     }
     case 'dock': {
       if (world.screen === 'end') return { done: true, input: { tx: 0, ty: 0, brake: false, scan: false, refine: false } };
@@ -113,13 +125,23 @@ function runTask(world, task) {
 function runTasks(world, tasks, maxSteps) {
   let steps = 0;
   let taskIndex = 0;
+  // Per-task timing for the capture script: which leg of the route ate the
+  // clock, so a slow autopilot can be tuned instead of guessed at.
+  window.__shotTaskLog = [];
   while (taskIndex < tasks.length && steps < maxSteps && world.screen === 'play') {
     const task = tasks[taskIndex];
     if (task.type === 'mine' && task.startUnits === undefined) task.startUnits = world.cargo.units;
     const { done, input } = runTask(world, task);
     stepWorld(world, input, DT);
     steps += 1;
-    if (done) taskIndex += 1;
+    if (done) {
+      window.__shotTaskLog.push({
+        task: taskIndex, type: task.type, steps, time: Math.round(world.time),
+        cargo: world.cargo.units, clock: Math.round(world.clock),
+        fuel: Math.round(world.ship.fuel), hull: Math.round(world.ship.hull),
+      });
+      taskIndex += 1;
+    }
   }
   // Progress snapshot for the capture script to print on failure.
   window.__shotDebug = {
@@ -133,6 +155,8 @@ function runTasks(world, tasks, maxSteps) {
 
 function launch(world) {
   world.screen = 'play';
+  // Staged frames stay clean: the first-run guide never shows in a shot.
+  if (world.tutorial) world.tutorial.done = true;
   addLog(world, 'ISV Kestrel departed Port Sable');
 }
 
@@ -205,9 +229,13 @@ export function stageShot(world, name) {
       { type: 'fly', x: 2880, y: 1380, radius: 160 },
       { type: 'scan', planet: 'ilyra' },
       { type: 'mine', planet: 'ilyra', units: 12 },
+      // Detour past the outer belt to open supply cache B on the way out —
+      // the end frame then shows the new outer-Reach content in the log
+      // and the manifest. 12 + 12 + 12 + 3 (cache) + 21 (Ostran) = 60.
+      { type: 'cache', cache: 'cache-b' },
       { type: 'fly', x: 3200, y: 550, radius: 180 },
       { type: 'scan', planet: 'ostran' },
-      { type: 'mine', planet: 'ostran', units: 24 },
+      { type: 'mine', planet: 'ostran', units: 21 },
       { type: 'dock' },
     ], 60 * 360);
     if (world.screen !== 'end' || !world.outcome || !world.outcome.won) {
