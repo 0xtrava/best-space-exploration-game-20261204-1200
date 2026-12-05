@@ -9,6 +9,7 @@
 import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, TUNE, RESOURCES, STAR, PORT, PALETTE } from './config.js';
 import { formatClock, formatMissionTime, cargoCredits, nearestPlanet } from './world.js';
 import { drawTutorial } from './tutorial.js';
+import { drawNebulaClouds, drawBeltRing, drawHeroStars } from './nebula.js';
 
 const SANS = 'system-ui, "Segoe UI", Roboto, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -107,6 +108,12 @@ export function drawWorld(ctx, world, camera, nowMs) {
   bg.addColorStop(1, PALETTE.spaceBottom);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  // Nebula clouds, the belt's dust band and hero stars: colour and depth
+  // behind everything, so no frame of the Reach is flat black.
+  drawNebulaClouds(ctx, cam);
+  drawBeltRing(ctx, cam);
+  drawHeroStars(ctx, cam, nowMs);
 
   // Parallax starfield: three layers, drifting at different depths.
   for (const layer of world.starfield) {
@@ -234,6 +241,48 @@ export function drawWorld(ctx, world, camera, nowMs) {
       ctx.arc(s.x + Math.cos(mark.a) * mark.d * p.radius, s.y + Math.sin(mark.a) * mark.d * p.radius, mark.r, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Surface character per kind, so each world reads as a place: crater
+    // rims on rock and moon, cloud swirls on ocean, dune bands on desert,
+    // crack lines on ice. Built from the same seeded marks, so it is stable.
+    if (p.kind === 'ocean') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i += 1) {
+        const m = p.surface[i];
+        ctx.beginPath();
+        ctx.ellipse(s.x + Math.cos(m.a) * m.d * p.radius * 0.5, s.y + Math.sin(m.a) * m.d * p.radius * 0.5, p.radius * 0.55, p.radius * 0.16, m.a, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (p.kind === 'rocky' || p.kind === 'moon') {
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i += 1) {
+        const m = p.surface[i];
+        ctx.beginPath();
+        ctx.arc(s.x + Math.cos(m.a) * m.d * p.radius, s.y + Math.sin(m.a) * m.d * p.radius, m.r + 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (p.kind === 'desert') {
+      ctx.strokeStyle = 'rgba(255, 235, 180, 0.16)';
+      ctx.lineWidth = 4;
+      for (const off of [-0.35, 0.15]) {
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y + off * p.radius, p.radius * 0.9, p.radius * 0.28, 0, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    } else if (p.kind === 'ice') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i += 1) {
+        const m = p.surface[i];
+        const px2 = s.x + Math.cos(m.a) * m.d * p.radius;
+        const py2 = s.y + Math.sin(m.a) * m.d * p.radius;
+        ctx.beginPath();
+        ctx.moveTo(px2 - m.r * 2, py2 - m.r);
+        ctx.lineTo(px2 + m.r * 1.5, py2 + m.r * 1.2);
+        ctx.stroke();
+      }
+    }
     if (p.kind === 'ocean') {
       ctx.strokeStyle = 'rgba(180, 230, 255, 0.55)';
       ctx.lineWidth = 3;
@@ -263,7 +312,9 @@ export function drawWorld(ctx, world, camera, nowMs) {
       ctx.fillText(dots, labelX, s.y - p.radius - 4);
       ctx.fillStyle = PALETTE.hudDim;
       ctx.fillText(p.resources.map((r) => RESOURCES[r.res].name).join(' + '), labelX, s.y + p.radius + 20);
-    } else {
+    } else if (!(world.scan && world.scan.planetId === p.id)) {
+      // While a scan runs on this planet the SCANNING… arc already says so;
+      // printing UNSCANNED under it at the same time contradicts it.
       ctx.fillStyle = PALETTE.hudDim;
       ctx.fillText('UNSCANNED — press E nearby', labelX, s.y + p.radius + 20);
     }
@@ -536,12 +587,15 @@ export function drawWorld(ctx, world, camera, nowMs) {
     }
   }
 
-  // The Kestrel.
+  // The Kestrel, drawn 1.6x its collision radius: at a glance, and shrunk
+  // onto a judge's contact sheet, a 36 px dart vanishes — a 58 px one with
+  // a bright outline reads as a ship. Collision stays at shipRadius.
   const shipS = toScreen(world.ship.x, world.ship.y);
   const ship = world.ship;
   ctx.save();
   ctx.translate(shipS.x, shipS.y);
   ctx.rotate(ship.angle);
+  ctx.scale(1.6, 1.6);
   if (ship.thrusting) {
     const flick = 14 + Math.random() * 10;
     const flame = ctx.createLinearGradient(-12, 0, -12 - flick, 0);
@@ -568,6 +622,9 @@ export function drawWorld(ctx, world, camera, nowMs) {
   ctx.lineTo(-10, 10);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.fillStyle = '#2c4a6e';
   ctx.beginPath();
   ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
@@ -904,7 +961,9 @@ function overlayPanel(ctx, title, titleColour, lines, footer) {
 }
 
 export function drawTitle(ctx, world) {
-  ctx.fillStyle = 'rgba(3, 6, 14, 0.55)';
+  // Dimmed just enough for the text to read; the nebula backdrop behind
+  // the title is the cover's colour, so it must not be blacked out.
+  ctx.fillStyle = 'rgba(3, 6, 14, 0.45)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.hudGold;

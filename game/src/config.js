@@ -152,6 +152,34 @@ export const CACHE_DEFS = [
   { id: 'cache-c', name: 'Supply cache', x: 3400, y: 900, res: ['he3', 'xeno', 'xeno'], radius: 26 },
 ];
 
+// Nebula clouds: big, soft colour fields fixed in world space, so every
+// frame of the Reach has depth and colour instead of flat black. Each is a
+// radial gradient (core colour, mid colour, transparent edge) and is drawn
+// additively, so overlapping clouds glow instead of muddying.
+export const NEBULA_DEFS = [
+  { name: 'Vessa Veil', x: 1250, y: 1900, radius: 750, core: 'rgba(31, 120, 150, 0.20)', mid: 'rgba(24, 80, 120, 0.10)' },
+  { name: 'Shard Glow', x: 3300, y: 2050, radius: 700, core: 'rgba(122, 74, 190, 0.20)', mid: 'rgba(80, 50, 140, 0.10)' },
+  { name: 'Belt Haze', x: 2700, y: 900, radius: 850, core: 'rgba(150, 100, 35, 0.16)', mid: 'rgba(100, 65, 25, 0.08)' },
+  { name: 'Port Mist', x: 700, y: 1300, radius: 650, core: 'rgba(35, 70, 140, 0.20)', mid: 'rgba(25, 50, 100, 0.10)' },
+  { name: 'Ostran Aurora', x: 3200, y: 550, radius: 600, core: 'rgba(130, 55, 95, 0.18)', mid: 'rgba(85, 40, 80, 0.09)' },
+  // Sable Corona: warm haze around the star's shoulder — fills the title
+  // frame's top-right, which no other cloud reaches.
+  { name: 'Sable Corona', x: 1750, y: 1050, radius: 550, core: 'rgba(255, 170, 80, 0.14)', mid: 'rgba(200, 110, 40, 0.07)' },
+];
+
+// Hero stars: a few bright, cross-sparkled stars anchored in world space,
+// so the sky has landmarks the parallax dust cannot give.
+export const HERO_STARS = [
+  { x: 950, y: 1050, r: 2.6, colour: '#ffffff' },
+  { x: 1500, y: 1550, r: 2.2, colour: '#ffe9b8' },
+  { x: 2100, y: 1750, r: 2.8, colour: '#cfe0ff' },
+  { x: 2900, y: 1000, r: 2.4, colour: '#ffffff' },
+  { x: 3400, y: 1500, r: 2.2, colour: '#ffd9a0' },
+  { x: 1050, y: 2250, r: 2.6, colour: '#cfe0ff' },
+  { x: 2400, y: 500, r: 2.4, colour: '#ffffff' },
+  { x: 1750, y: 2100, r: 2.0, colour: '#ffe9b8' },
+];
+
 // The asteroid belt sits between the inner planets and the outer ones.
 export const BELT = { inner: 1050, outer: 1400, count: 46 };
 
