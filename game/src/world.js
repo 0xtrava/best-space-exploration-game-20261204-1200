@@ -7,6 +7,7 @@
 
 import { TUNE, RESOURCES, STAR, PORT, PLANET_DEFS, ANOMALY_DEFS, CACHE_DEFS, BELT, WORLD_W, WORLD_H } from './config.js';
 import { mulberry32, pickWeighted, range } from './random.js';
+import { createShockwaves, spawnShockwave, updateShockwaves } from './fx.js';
 
 export function formatClock(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
@@ -115,7 +116,7 @@ export function createWorld(seed) {
   // Three parallax starfield layers, laid out once from the seed.
   const starfield = [0.2, 0.45, 0.7].map((parallax, layer) => ({
     parallax,
-    stars: Array.from({ length: 90 + layer * 50 }, () => ({
+    stars: Array.from({ length: 120 + layer * 60 }, () => ({
       x: rng() * WORLD_W, y: rng() * WORLD_H,
       r: 0.6 + rng() * (1.1 + layer * 0.5),
       tw: rng() * Math.PI * 2,
@@ -162,6 +163,7 @@ export function createWorld(seed) {
     log: [],
     sfx: [],
     particles: [],
+    shockwaves: createShockwaves(),
     flare: { state: 'idle', t: 0, nextAt: TUNE.flareEvery },
     reserveUsed: false,
     adrift: 0,
@@ -636,6 +638,7 @@ export function stepWorld(world, input, dt) {
     world.discoveries.push({ kind: 'anomaly', name: 'the Hollow' });
     addLog(world, 'Salvaged the Hollow — +25 hull, +15 fuel');
     showBanner(world, 'DISCOVERY: THE HOLLOW', 'Derelict freighter salvaged — hull patched, tanks topped', 4);
+    spawnShockwave(world, hollow.x, hollow.y, '#9fb4d8');
     world.minimapFlash = 3;
     world.sfx.push('chime');
   }
@@ -652,6 +655,7 @@ export function stepWorld(world, input, dt) {
     world.discoveries.push({ kind: 'anomaly', name: 'the Shard' });
     addLog(world, 'The Shard sings — every planet’s richness revealed');
     showBanner(world, 'DISCOVERY: THE SHARD', 'All richness revealed — skip the poor rocks', 4);
+    spawnShockwave(world, shard.x, shard.y, '#ffd166');
     world.minimapFlash = 3;
     world.sfx.push('chime');
   }
@@ -668,6 +672,7 @@ export function stepWorld(world, input, dt) {
     world.discoveries.push({ kind: 'anomaly', name: 'Comet Halvek' });
     addLog(world, 'Comet Halvek cache — +6 cargo units');
     showBanner(world, 'COMET CACHE', 'Halvek’s tail hid six units of ore', 4);
+    spawnShockwave(world, comet.x, comet.y, '#bfe6ff');
     world.sfx.push('chime');
   }
 
@@ -681,6 +686,7 @@ export function stepWorld(world, input, dt) {
     world.discoveries.push({ kind: 'anomaly', name: 'the Wreck of the Meridian' });
     addLog(world, 'Salvaged the Wreck of the Meridian — +15 hull, +30 fuel');
     showBanner(world, 'DISCOVERY: THE WRECK', 'Derelict station stripped — tanks topped for the outer leg', 4);
+    spawnShockwave(world, wreck.x, wreck.y, '#c9d6ea');
     world.minimapFlash = 3;
     world.sfx.push('chime');
   }
@@ -694,6 +700,7 @@ export function stepWorld(world, input, dt) {
     world.discoveries.push({ kind: 'anomaly', name: 'the Signal' });
     addLog(world, 'The Signal decoded — cache beacons lit on the minimap');
     showBanner(world, 'DISCOVERY: THE SIGNAL', 'A repeating call — the caches are marked. Go collect.', 4);
+    spawnShockwave(world, signal.x, signal.y, '#c98cff');
     world.minimapFlash = 3;
     world.sfx.push('chime');
   }
@@ -715,6 +722,7 @@ export function stepWorld(world, input, dt) {
       world.discoveries.push({ kind: 'cache', name: 'Supply cache' });
       addLog(world, `Supply cache opened — +${gained} cargo units`);
       spawnParticles(world, cache.x, cache.y, 10, '#ffd166', 90, 0.6, 3);
+      spawnShockwave(world, cache.x, cache.y, '#ffd166');
       world.sfx.push('blip');
       if (world.cargo.units >= TUNE.holdMax) {
         addLog(world, `Hold full — ${TUNE.holdMax} units. Return to Port Sable!`);
@@ -747,7 +755,7 @@ export function stepWorld(world, input, dt) {
     world.adrift = 0;
   }
 
-  // --- Particles age out ---
+  // --- Particles and shockwaves age out ---
   for (let i = world.particles.length - 1; i >= 0; i -= 1) {
     const p = world.particles[i];
     p.x += p.vx * dt;
@@ -755,6 +763,7 @@ export function stepWorld(world, input, dt) {
     p.life -= dt;
     if (p.life <= 0) world.particles.splice(i, 1);
   }
+  updateShockwaves(world, dt);
 
   // --- The clock and the hull end runs ---
   if (world.clock <= 0) {

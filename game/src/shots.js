@@ -197,6 +197,47 @@ export function stageShot(world, name) {
     return { ok: true, camera, steps: result.steps + guard };
   }
 
+  if (name === 'belt') {
+    // Ilyra sits inside the belt: the moon, gas giant Orrun behind it,
+    // rocks all around, and the mining ring on. The frame catches the loop
+    // mid-mine, not after it.
+    const result = runTasks(world, [
+      { type: 'fly', x: 1150, y: 800, radius: 160 },
+      { type: 'scan', planet: 'tarn' },
+      { type: 'mine', planet: 'tarn', units: 6 },
+      { type: 'fly', x: 2880, y: 1380, radius: 180 },
+      { type: 'scan', planet: 'ilyra' },
+    ], 60 * 300);
+    const ilyra = planetById(world, 'ilyra');
+    if (!ilyra.scanned) {
+      return { ok: false, camera, steps: result.steps, reason: 'Ilyra scan never finished' };
+    }
+    // Hold on station until mining is STABLE, not just started: the ship
+    // arrives with outward velocity and can cross out of the 78 px mine
+    // range before the ring reads, so wait for 12 continuous steps of
+    // mining (ring ~1/3 drawn) and re-approach if it drops.
+    let stable = 0;
+    let guard = 0;
+    while (guard < 60 * 15 && world.screen === 'play') {
+      stepWorld(world, { ...holdNear(world, ilyra, 40), brake: false, scan: false, refine: false }, DT);
+      guard += 1;
+      if (world.mining) {
+        stable += 1;
+        if (stable >= 12) break;
+      } else {
+        stable = 0;
+      }
+    }
+    if (!world.mining) {
+      return { ok: false, camera, steps: result.steps + guard, reason: 'mining never stabilised at Ilyra' };
+    }
+    camera.x = world.ship.x;
+    camera.y = world.ship.y;
+    camera.tx = camera.x;
+    camera.ty = camera.y;
+    return { ok: true, camera, steps: result.steps + guard + 20 };
+  }
+
   if (name === 'discovery') {
     const result = runTasks(world, [
       { type: 'fly', x: 1150, y: 800, radius: 160 },
@@ -206,7 +247,9 @@ export function stageShot(world, name) {
       // the Shard threads the star itself and scorches the hull.
       { type: 'fly', x: 1900, y: 2250, radius: 120 },
       { type: 'visit', anomaly: 'shard' },
-      { type: 'wait', seconds: 1.2 },
+      // 0.7 s after the trigger the shockwave is ~290 px wide and still
+      // bright, and the banner is up: the discovery, mid-bloom.
+      { type: 'wait', seconds: 0.7 },
     ], 60 * 300);
     if (!world.anomalies.shard.done) {
       return { ok: false, camera, steps: result.steps, reason: 'Shard discovery never triggered' };
@@ -244,8 +287,11 @@ export function stageShot(world, name) {
         reason: `autopilot did not win (screen=${world.screen}, cargo=${world.cargo.units}/60, clock=${Math.round(world.clock)}s left, hull=${Math.round(world.ship.hull)}, fuel=${Math.round(world.ship.fuel)})`,
       };
     }
-    camera.x = world.ship.x;
-    camera.y = world.ship.y;
+    // Frame the finish wide: Port Sable left, Sable right, the debrief
+    // panel between them over the live Reach — the world stays visible
+    // around the panel instead of a black curtain.
+    camera.x = 1250;
+    camera.y = 1300;
     camera.tx = camera.x;
     camera.ty = camera.y;
     return { ok: true, camera, steps: result.steps };

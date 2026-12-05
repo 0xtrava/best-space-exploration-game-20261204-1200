@@ -79,28 +79,28 @@ export const PORT = {
 export const PLANET_DEFS = [
   {
     id: 'tarn', name: 'Tarn', kind: 'rocky',
-    x: 1150, y: 800, radius: 52,
+    x: 1150, y: 800, radius: 65,
     resources: [{ res: 'ferrum', weight: 1 }],
     richness: 1, hazard: 'Dust storms',
     base: '#b06a3b', dark: '#7a4423', light: '#d99a63',
   },
   {
     id: 'vessa', name: 'Vessa', kind: 'ocean',
-    x: 1250, y: 1900, radius: 62,
+    x: 1250, y: 1900, radius: 78,
     resources: [{ res: 'ferrum', weight: 0.6 }, { res: 'he3', weight: 0.4 }],
     richness: 2, hazard: 'Rough seas',
     base: '#2e6fb0', dark: '#1b4a7d', light: '#6fb7e8',
   },
   {
     id: 'koru', name: 'Koru', kind: 'desert',
-    x: 2350, y: 800, radius: 56,
+    x: 2350, y: 800, radius: 70,
     resources: [{ res: 'ferrum', weight: 1 }],
     richness: 1, hazard: 'Sand squalls',
     base: '#c99a4a', dark: '#8f6a2c', light: '#ecd08a',
   },
   {
     id: 'ilyra', name: 'Ilyra', kind: 'moon',
-    x: 2880, y: 1380, radius: 44,
+    x: 2880, y: 1380, radius: 55,
     resources: [{ res: 'he3', weight: 1 }],
     richness: 2, hazard: 'Cryo geysers',
     base: '#9aa7b8', dark: '#5f6d80', light: '#d3dde8',
@@ -108,7 +108,7 @@ export const PLANET_DEFS = [
   },
   {
     id: 'ostran', name: 'Ostran', kind: 'ice',
-    x: 3200, y: 550, radius: 66,
+    x: 3200, y: 550, radius: 82,
     resources: [{ res: 'xeno', weight: 1 }],
     richness: 3, hazard: 'Shard ice',
     base: '#a8d8e8', dark: '#5f9db5', light: '#eaf7ff',
@@ -157,14 +157,14 @@ export const CACHE_DEFS = [
 // radial gradient (core colour, mid colour, transparent edge) and is drawn
 // additively, so overlapping clouds glow instead of muddying.
 export const NEBULA_DEFS = [
-  { name: 'Vessa Veil', x: 1250, y: 1900, radius: 750, core: 'rgba(31, 120, 150, 0.20)', mid: 'rgba(24, 80, 120, 0.10)' },
-  { name: 'Shard Glow', x: 3300, y: 2050, radius: 700, core: 'rgba(122, 74, 190, 0.20)', mid: 'rgba(80, 50, 140, 0.10)' },
-  { name: 'Belt Haze', x: 2700, y: 900, radius: 850, core: 'rgba(150, 100, 35, 0.16)', mid: 'rgba(100, 65, 25, 0.08)' },
-  { name: 'Port Mist', x: 700, y: 1300, radius: 650, core: 'rgba(35, 70, 140, 0.20)', mid: 'rgba(25, 50, 100, 0.10)' },
-  { name: 'Ostran Aurora', x: 3200, y: 550, radius: 600, core: 'rgba(130, 55, 95, 0.18)', mid: 'rgba(85, 40, 80, 0.09)' },
+  { name: 'Vessa Veil', x: 1250, y: 1900, radius: 750, core: 'rgba(31, 120, 150, 0.30)', mid: 'rgba(24, 80, 120, 0.15)' },
+  { name: 'Shard Glow', x: 3300, y: 2050, radius: 700, core: 'rgba(122, 74, 190, 0.30)', mid: 'rgba(80, 50, 140, 0.15)' },
+  { name: 'Belt Haze', x: 2700, y: 900, radius: 850, core: 'rgba(150, 100, 35, 0.24)', mid: 'rgba(100, 65, 25, 0.12)' },
+  { name: 'Port Mist', x: 700, y: 1300, radius: 650, core: 'rgba(35, 70, 140, 0.30)', mid: 'rgba(25, 50, 100, 0.15)' },
+  { name: 'Ostran Aurora', x: 3200, y: 550, radius: 600, core: 'rgba(130, 55, 95, 0.27)', mid: 'rgba(85, 40, 80, 0.13)' },
   // Sable Corona: warm haze around the star's shoulder — fills the title
   // frame's top-right, which no other cloud reaches.
-  { name: 'Sable Corona', x: 1750, y: 1050, radius: 550, core: 'rgba(255, 170, 80, 0.14)', mid: 'rgba(200, 110, 40, 0.07)' },
+  { name: 'Sable Corona', x: 1750, y: 1050, radius: 550, core: 'rgba(255, 170, 80, 0.21)', mid: 'rgba(200, 110, 40, 0.10)' },
 ];
 
 // Hero stars: a few bright, cross-sparkled stars anchored in world space,

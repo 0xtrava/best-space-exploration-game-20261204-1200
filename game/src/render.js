@@ -10,6 +10,8 @@ import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, TUNE, RESOURCES, STAR, PORT, PALETTE 
 import { formatClock, formatMissionTime, cargoCredits, nearestPlanet } from './world.js';
 import { drawTutorial } from './tutorial.js';
 import { drawNebulaClouds, drawBeltRing, drawHeroStars } from './nebula.js';
+import { drawShockwaves } from './fx.js';
+import { objectiveStrip } from './objectives.js';
 
 const SANS = 'system-ui, "Segoe UI", Roboto, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -546,6 +548,9 @@ export function drawWorld(ctx, world, camera, nowMs) {
     ctx.stroke();
   }
 
+  // Discovery shockwaves: the find, made visible.
+  drawShockwaves(ctx, toScreen, world);
+
   // Particles: exhaust, mining sparks, explosion debris.
   for (const p of world.particles) {
     const s = toScreen(p.x, p.y);
@@ -803,6 +808,10 @@ export function drawHUD(ctx, world) {
   ctx.textAlign = 'left';
   const manifest = `FE ${world.cargo.ferrum} · He3 ${world.cargo.he3} · XE ${world.cargo.xeno}`;
   ctx.fillText(manifest, bx + 2, 106);
+  // The run's progress at a glance: survey, hold, caches, sites.
+  ctx.fillStyle = PALETTE.hudGold;
+  ctx.font = `bold 12px ${MONO}`;
+  ctx.fillText(objectiveStrip(world), bx + 2, 126);
 
   // Top-centre: the mission clock, big and monospace.
   const clockText = formatClock(world.clock);
@@ -1016,7 +1025,10 @@ export function drawPaused(ctx) {
 export function drawEnd(ctx, world) {
   const o = world.outcome;
   if (!o) return;
-  ctx.fillStyle = 'rgba(3, 6, 14, 0.66)';
+  // The debrief is a panel over the live Reach, not a black curtain: the
+  // world behind it — Port Sable, the star, the ship home — is the proof
+  // the run happened, and the end screenshot keeps showing it.
+  ctx.fillStyle = 'rgba(3, 6, 14, 0.42)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   const pw = 680;
   // One line per place found: a planet scanned and then mined is still one
@@ -1026,7 +1038,7 @@ export function drawEnd(ctx, world) {
   const ph = 300 + discLines.length * 22;
   const px = VIEW_W / 2 - pw / 2;
   const py = VIEW_H / 2 - ph / 2;
-  ctx.fillStyle = 'rgba(8, 14, 30, 0.95)';
+  ctx.fillStyle = 'rgba(8, 14, 30, 0.90)';
   rr(ctx, px, py, pw, ph, 12);
   ctx.fill();
   ctx.strokeStyle = o.won ? PALETTE.hudGold : PALETTE.hudRed;
